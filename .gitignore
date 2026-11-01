@@ -1,0 +1,42 @@
+# Go build artifacts
+/jira-punch
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.log
+
+# Wails build output
+build/bin
+
+# Frontend
+node_modules
+frontend/dist
+
+# Vim
+*.swp
+*.swo
+*.swn
+*~
+.netrwhist
+
+# OS cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
+
+# Claude Code (local tooling config, never committed)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Wails-generated package.json hash
+frontend/package.json.md5

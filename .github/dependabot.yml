@@ -1,0 +1,23 @@
+# Report-only: Dependabot tracks updates for these ecosystems but never opens
+# pull requests (open-pull-requests-limit: 0). Vulnerabilities show up as
+# Dependabot alerts in the Security tab; keep "Dependabot security updates"
+# disabled in the repo settings so it doesn't open fix PRs either.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
