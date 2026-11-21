@@ -4,17 +4,22 @@
       <v-table hover density="comfortable">
         <thead>
           <tr>
-            <th class="text-left issue-col sortable" @click="toggleSort">
+            <th class="text-left issue-col sortable" :style="{ width: issueColWidth + 'px' }" @click="toggleSort">
               <div class="d-flex align-center">
                 {{ t('issue') }}
                 <v-icon size="small" class="ml-1">{{ sortDirection === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down' }}</v-icon>
               </div>
+              <div
+                class="col-resize-handle"
+                @mousedown.stop="startResize"
+                @click.stop
+              ></div>
             </th>
-            <th class="text-center font-weight-bold total-col">{{ t('logged') }}</th>
+            <th class="text-center font-weight-bold total-col" :style="{ left: issueColWidth + 'px' }">{{ t('logged') }}</th>
             <th
               v-for="day in days"
               :key="day.date"
-              class="text-center day-col"
+              class="text-center pa-1 day-col"
               :class="{ 'day-off': day.highlighted }"
               :title="day.holidayName"
             >
@@ -26,7 +31,7 @@
         <tbody>
           <tr v-for="row in sortedRows" :key="row.issueKey">
             <!-- Colonne Issue Jira -->
-            <td class="issue-col">
+            <td class="issue-col" :style="{ width: issueColWidth + 'px' }">
               <div class="d-flex align-center">
                 <v-chip
                   size="x-small"
@@ -41,7 +46,7 @@
             </td>
 
             <!-- Total de la ligne -->
-            <td class="text-center font-weight-bold total-col">
+            <td class="text-center font-weight-bold total-col" :style="{ left: issueColWidth + 'px' }">
               {{ getRowTotal(row) }}h
             </td>
 
@@ -49,7 +54,7 @@
             <td
               v-for="day in days"
               :key="day.date"
-              class="text-center pa-1"
+              class="text-center pa-1 day-col"
               :class="{ 'day-off': day.highlighted }"
               :title="day.holidayName"
             >
@@ -172,14 +177,60 @@ const sortedRows = computed(() => {
 function openIssue(issueKey) {
   OpenIssueInBrowser(issueKey)
 }
+
+const ISSUE_COL_MIN = 220
+const ISSUE_COL_MAX = 640
+const ISSUE_COL_STORAGE_KEY = 'jira-punch.issueColWidth'
+
+function loadIssueColWidth() {
+  try {
+    const stored = Number(localStorage.getItem(ISSUE_COL_STORAGE_KEY))
+    if (stored >= ISSUE_COL_MIN && stored <= ISSUE_COL_MAX) return stored
+  } catch {
+    // localStorage unavailable; fall back to the default.
+  }
+  return 380
+}
+
+const issueColWidth = ref(loadIssueColWidth())
+
+function startResize(event) {
+  const startX = event.clientX
+  const startWidth = issueColWidth.value
+  document.body.classList.add('col-resizing')
+
+  function onMouseMove(moveEvent) {
+    const next = startWidth + (moveEvent.clientX - startX)
+    issueColWidth.value = Math.min(ISSUE_COL_MAX, Math.max(ISSUE_COL_MIN, next))
+  }
+
+  function onMouseUp() {
+    document.body.classList.remove('col-resizing')
+    window.removeEventListener('mousemove', onMouseMove)
+    window.removeEventListener('mouseup', onMouseUp)
+    try {
+      localStorage.setItem(ISSUE_COL_STORAGE_KEY, String(issueColWidth.value))
+    } catch {
+      // localStorage unavailable; resize still works for this session.
+    }
+  }
+
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', onMouseUp)
+}
 </script>
 
 <style scoped>
 .table-scroll {
   overflow-x: auto;
 }
+.table-scroll :deep(table) {
+  /* auto still means "fill available width" for a block-level table;
+     fit-content actually shrink-wraps to the declared column widths. */
+  width: fit-content;
+  table-layout: fixed;
+}
 .issue-col {
-  width: 360px;
   position: sticky;
   left: 0;
   z-index: 1;
@@ -188,16 +239,32 @@ function openIssue(issueKey) {
 .summary-text {
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 300px;
 }
 .sortable {
   cursor: pointer;
   user-select: none;
 }
+.col-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.col-resize-handle:hover,
+:global(body.col-resizing) .col-resize-handle {
+  background-color: rgb(var(--v-theme-primary));
+  opacity: 0.4;
+}
+:global(body.col-resizing) {
+  cursor: col-resize;
+  user-select: none;
+}
 .total-col {
   width: 90px;
   position: sticky;
-  left: 360px;
   z-index: 1;
   background-color: rgb(var(--v-theme-surface));
 }
@@ -215,7 +282,8 @@ thead .total-col {
   box-shadow: 2px 0 4px rgba(0, 0, 0, 0.25);
 }
 .day-col {
-  min-width: 72px;
+  width: 52px;
+  white-space: nowrap;
 }
 .day-off {
   background-color: rgba(var(--v-theme-error), 0.14);
