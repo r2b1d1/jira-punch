@@ -1,10 +1,14 @@
 <template>
   <v-card flat border>
-    <div class="table-scroll">
+    <div class="table-scroll" :style="{ '--min-table-width': minTableWidth + 'px' }">
       <v-table hover density="comfortable">
         <thead>
           <tr>
-            <th class="text-left issue-col sortable" :style="{ width: issueColWidth + 'px' }" @click="toggleSort">
+            <th
+              ref="issueColHeaderEl"
+              class="text-left issue-col sortable"
+              @click="toggleSort"
+            >
               <div class="d-flex align-center">
                 {{ t('issue') }}
                 <v-icon size="small" class="ml-1">{{ sortDirection === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down' }}</v-icon>
@@ -15,7 +19,7 @@
                 @click.stop
               ></div>
             </th>
-            <th class="text-center font-weight-bold total-col" :style="{ left: issueColWidth + 'px' }">{{ t('logged') }}</th>
+            <th class="text-center font-weight-bold total-col" :style="{ left: actualIssueColWidth + 'px' }">{{ t('logged') }}</th>
             <th
               v-for="day in days"
               :key="day.date"
@@ -31,7 +35,7 @@
         <tbody>
           <tr v-for="row in sortedRows" :key="row.issueKey">
             <!-- Colonne Issue Jira -->
-            <td class="issue-col" :style="{ width: issueColWidth + 'px' }">
+            <td class="issue-col">
               <div class="d-flex align-center">
                 <v-chip
                   size="x-small"
@@ -46,7 +50,7 @@
             </td>
 
             <!-- Total de la ligne -->
-            <td class="text-center font-weight-bold total-col" :style="{ left: issueColWidth + 'px' }">
+            <td class="text-center font-weight-bold total-col" :style="{ left: actualIssueColWidth + 'px' }">
               {{ getRowTotal(row) }}h
             </td>
 
@@ -77,7 +81,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { getPeriodDays, isWeekend, toISODate } from '../utils/period'
 import { translate } from '../i18n/labels'
 import { getHolidays } from '../utils/holidays'
@@ -181,6 +185,9 @@ function openIssue(issueKey) {
 const ISSUE_COL_MIN = 220
 const ISSUE_COL_MAX = 640
 const ISSUE_COL_STORAGE_KEY = 'jira-punch.issueColWidth'
+// Must match the .total-col / .day-col widths in the <style> block below.
+const TOTAL_COL_WIDTH = 90
+const DAY_COL_WIDTH = 52
 
 function loadIssueColWidth() {
   try {
@@ -193,6 +200,36 @@ function loadIssueColWidth() {
 }
 
 const issueColWidth = ref(loadIssueColWidth())
+
+// The table is never allowed to shrink below this (horizontal scroll kicks
+// in instead), which is what keeps issueColWidth acting as a true minimum -
+// table-layout:fixed does not reliably honor a plain min-width on the cell
+// itself once the table has to shrink to fit its container.
+const minTableWidth = computed(
+  () => issueColWidth.value + TOTAL_COL_WIDTH + days.value.length * DAY_COL_WIDTH
+)
+
+// issueColWidth is the user's resizable *minimum*; the column can grow wider
+// than that to fill leftover table width (see the table-layout CSS below).
+// The "Logged" column is sticky right after it, so its offset has to track
+// the issue column's actual rendered width, not just the stored minimum.
+const issueColHeaderEl = ref(null)
+const actualIssueColWidth = ref(issueColWidth.value)
+let issueColResizeObserver = null
+
+onMounted(() => {
+  if (!issueColHeaderEl.value || typeof ResizeObserver === 'undefined') return
+  issueColResizeObserver = new ResizeObserver(([entry]) => {
+    // contentRect excludes padding/border; the sticky offset needs the full
+    // border-box width (what getBoundingClientRect/offsetWidth report).
+    actualIssueColWidth.value = entry.target.offsetWidth
+  })
+  issueColResizeObserver.observe(issueColHeaderEl.value)
+})
+
+onBeforeUnmount(() => {
+  issueColResizeObserver?.disconnect()
+})
 
 function startResize(event) {
   const startX = event.clientX
@@ -225,9 +262,15 @@ function startResize(event) {
   overflow-x: auto;
 }
 .table-scroll :deep(table) {
-  /* auto still means "fill available width" for a block-level table;
-     fit-content actually shrink-wraps to the declared column widths. */
-  width: fit-content;
+  /* Fixed layout + every column except .issue-col having an explicit
+     width means the issue column is the only "flexible" one: it
+     absorbs all leftover width instead of leaving blank space, while
+     day/total columns stay exactly their declared size. min-width
+     (set from JS, see minTableWidth) stops the table - and so the
+     issue column - shrinking below issueColWidth; past that point it
+     scrolls horizontally instead. */
+  width: 100%;
+  min-width: var(--min-table-width);
   table-layout: fixed;
 }
 .issue-col {
@@ -247,16 +290,27 @@ function startResize(event) {
 .col-resize-handle {
   position: absolute;
   top: 0;
-  right: 0;
+  right: -6px;
   bottom: 0;
-  width: 6px;
+  width: 12px;
   cursor: col-resize;
   touch-action: none;
+  z-index: 4;
 }
-.col-resize-handle:hover,
-:global(body.col-resizing) .col-resize-handle {
+.col-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background-color: rgba(var(--v-theme-on-surface), 0.2);
+}
+.col-resize-handle:hover::after,
+:global(body.col-resizing) .col-resize-handle::after {
   background-color: rgb(var(--v-theme-primary));
-  opacity: 0.4;
+  width: 3px;
 }
 :global(body.col-resizing) {
   cursor: col-resize;
@@ -268,9 +322,15 @@ function startResize(event) {
   z-index: 1;
   background-color: rgb(var(--v-theme-surface));
 }
-thead .issue-col,
 thead .total-col {
   z-index: 2;
+}
+/* Higher than thead .total-col: the resize handle overlaps a few px into
+   the total column, and position:sticky gives each th its own stacking
+   context, so the handle's own z-index can't out-rank that sibling th -
+   only raising the issue header itself works. */
+thead .issue-col {
+  z-index: 3;
 }
 .total-col::after {
   content: '';
