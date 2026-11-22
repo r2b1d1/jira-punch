@@ -47,6 +47,7 @@ const props = defineProps({
   locale: { type: String, default: 'en' },
   theme: { type: String, default: 'light' },
   unit: { type: String, default: 'hours' },
+  holidayCountry: { type: String, default: '' },
   rows: {
     type: Array,
     default: () => [],
@@ -79,9 +80,9 @@ const rawDays = computed(() =>
 const holidays = ref(new Map())
 
 watch(
-  rawDays,
-  (list) => {
-    getHolidays(list.map((date) => date.getFullYear())).then((map) => {
+  [rawDays, () => props.holidayCountry],
+  ([list, country]) => {
+    getHolidays(list.map((date) => date.getFullYear()), country).then((map) => {
       holidays.value = map
     })
   },

@@ -11,7 +11,7 @@ Built with [Wails](https://wails.io) (Go backend, native webview), Vue 3 + Vueti
 - **One row per tracked issue** — every issue currently assigned to you, plus any issue you logged time on in the period (even if it's not yours or already closed). Closed issues are hidden by default; toggle "Include closed issues" to show them.
 - **Click a cell to log work** — enter worked time and a description; date defaults to the day you clicked. Original/remaining estimate are shown read-only for context.
 - **Edit in place** — clicking a cell that already has a single logged entry lets you edit that entry (time + description), instead of adding a second entry on top of it.
-- **Weekends and public holidays highlighted in red** when nothing was logged (holidays fetched for France via the free [Nager.Date](https://date.nager.at) API).
+- **Weekends and public holidays highlighted in red** when nothing was logged. Holidays are fetched from the free [Nager.Date](https://date.nager.at) API for the country picked from the ⋮ menu (defaults to France; "None" turns holiday highlighting off). The choice is remembered across launches.
 - **Sortable, resizable, stuck-in-place Issue/Logged columns** (powered by AG Grid) — click the "Issue" header to sort by key; drag any column edge to resize; the Issue and Logged columns stay pinned while the day columns scroll.
 - **Total in hours or days** (toggle), and an **Excel export** (`.xlsx`) of the current view, with per-issue and grand totals.
 - **Click an issue's key chip** to open it in your browser.

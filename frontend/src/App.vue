@@ -19,6 +19,26 @@ const theme = computed({
 
 const locale = ref(navigator.language?.toLowerCase().startsWith('fr') ? 'fr' : 'en')
 
+const HOLIDAY_COUNTRY_STORAGE_KEY = 'jira-punch.holidayCountry'
+
+function loadHolidayCountry() {
+  try {
+    return localStorage.getItem(HOLIDAY_COUNTRY_STORAGE_KEY) || 'FR'
+  } catch {
+    return 'FR'
+  }
+}
+
+const holidayCountry = ref(loadHolidayCountry())
+
+watch(holidayCountry, (country) => {
+  try {
+    localStorage.setItem(HOLIDAY_COUNTRY_STORAGE_KEY, country)
+  } catch {
+    // localStorage unavailable (e.g. private browsing) - the choice just won't persist
+  }
+})
+
 const isAuthenticated = ref(false)
 const currentUser = ref(null)
 
@@ -123,6 +143,7 @@ const periodTotalHours = computed(() => {
     <AppToolbar
       v-model:locale="locale"
       v-model:theme="theme"
+      v-model:holiday-country="holidayCountry"
       :authenticated="isAuthenticated"
       :user-display-name="currentUser?.displayName"
       @logout="onLogout"
@@ -155,6 +176,7 @@ const periodTotalHours = computed(() => {
           :theme="theme"
           :rows="rows"
           :unit="totalUnit"
+          :holiday-country="holidayCountry"
           @open-log="onOpenLog"
         />
         <LogWorkDialog

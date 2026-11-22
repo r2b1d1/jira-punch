@@ -22,6 +22,25 @@
 
         <v-divider class="my-1" />
 
+        <v-list-subheader>{{ t('holidayCountry') }}</v-list-subheader>
+        <v-list-item @click.stop>
+          <v-autocomplete
+            :model-value="holidayCountry"
+            :items="countryOptions"
+            item-title="name"
+            item-value="code"
+            density="compact"
+            variant="outlined"
+            hide-details
+            clearable
+            :placeholder="t('noHolidays')"
+            @click.stop
+            @update:model-value="(v) => emit('update:holidayCountry', v || '')"
+          />
+        </v-list-item>
+
+        <v-divider class="my-1" />
+
         <v-list-subheader>{{ t('theme') }}</v-list-subheader>
         <v-list-item
           v-for="option in themeOptions"
@@ -46,20 +65,28 @@
 </template>
 
 <script setup>
+import { onMounted, ref } from 'vue'
 import { translate } from '../i18n/labels'
+import { getAvailableCountries } from '../utils/holidays'
 
 const props = defineProps({
   locale: { type: String, default: 'en' },
   theme: { type: String, default: 'light' },
+  holidayCountry: { type: String, default: '' },
   authenticated: { type: Boolean, default: false },
   userDisplayName: { type: String, default: '' },
 })
 
-const emit = defineEmits(['update:locale', 'update:theme', 'logout'])
+const emit = defineEmits(['update:locale', 'update:theme', 'update:holidayCountry', 'logout'])
 
 const localeOptions = ['en', 'fr']
 const themeOptions = ['light', 'dark']
 const localeLabels = { en: 'English', fr: 'Français' }
+const countryOptions = ref([])
+
+onMounted(async () => {
+  countryOptions.value = await getAvailableCountries()
+})
 
 function t(key) {
   return translate(props.locale, key)
