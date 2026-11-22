@@ -15,7 +15,7 @@ Built with [Wails](https://wails.io) (Go backend, native webview), Vue 3 + Vueti
 - **Sortable, resizable, stuck-in-place Issue/Logged columns** (powered by AG Grid) — click the "Issue" header to sort by key; drag any column edge to resize; the Issue and Logged columns stay pinned while the day columns scroll.
 - **Total in hours or days** (toggle), and an **Excel export** (`.xlsx`) of the current view, with per-issue and grand totals.
 - **Click an issue's key chip** to open it in your browser.
-- **English / French UI**, auto-detected from your system locale, switchable from the ⋮ menu. Light/dark theme follows your OS preference and is also switchable there.
+- **English / French UI**, auto-detected from your system locale, switchable from the ⋮ menu. Light/dark theme follows your OS preference and is also switchable there. Language, theme, holiday country and the hours/days total toggle are all remembered across launches.
 
 ## Installation
 

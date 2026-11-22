@@ -7,37 +7,40 @@ import LogWorkDialog from './components/LogWorkDialog.vue'
 import TimesheetGrid from './components/TimesheetGrid.vue'
 import TimesheetToolbar from './components/TimesheetToolbar.vue'
 import { getPeriodDays, toISODate } from './utils/period'
+import { loadPreference, savePreference } from './utils/storage'
 import { ExportTimesheetExcel, FetchTimesheet, Logout } from '../wailsjs/go/main/App'
 
+const PREFERENCE_KEYS = {
+  locale: 'jira-punch.locale',
+  theme: 'jira-punch.theme',
+  holidayCountry: 'jira-punch.holidayCountry',
+  totalUnit: 'jira-punch.totalUnit',
+}
+
 const vuetifyTheme = useTheme()
-vuetifyTheme.change(window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+vuetifyTheme.change(
+  loadPreference(
+    PREFERENCE_KEYS.theme,
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  )
+)
 
 const theme = computed({
   get: () => vuetifyTheme.global.name.value,
   set: (value) => { vuetifyTheme.change(value) },
 })
 
-const locale = ref(navigator.language?.toLowerCase().startsWith('fr') ? 'fr' : 'en')
+watch(theme, (value) => savePreference(PREFERENCE_KEYS.theme, value))
 
-const HOLIDAY_COUNTRY_STORAGE_KEY = 'jira-punch.holidayCountry'
+const locale = ref(
+  loadPreference(PREFERENCE_KEYS.locale, navigator.language?.toLowerCase().startsWith('fr') ? 'fr' : 'en')
+)
 
-function loadHolidayCountry() {
-  try {
-    return localStorage.getItem(HOLIDAY_COUNTRY_STORAGE_KEY) || 'FR'
-  } catch {
-    return 'FR'
-  }
-}
+watch(locale, (value) => savePreference(PREFERENCE_KEYS.locale, value))
 
-const holidayCountry = ref(loadHolidayCountry())
+const holidayCountry = ref(loadPreference(PREFERENCE_KEYS.holidayCountry, 'FR'))
 
-watch(holidayCountry, (country) => {
-  try {
-    localStorage.setItem(HOLIDAY_COUNTRY_STORAGE_KEY, country)
-  } catch {
-    // localStorage unavailable (e.g. private browsing) - the choice just won't persist
-  }
-})
+watch(holidayCountry, (value) => savePreference(PREFERENCE_KEYS.holidayCountry, value))
 
 const isAuthenticated = ref(false)
 const currentUser = ref(null)
@@ -58,7 +61,9 @@ const referenceDate = ref(new Date())
 const rangeStart = ref(null)
 const rangeEnd = ref(null)
 const includeClosed = ref(false)
-const totalUnit = ref('hours')
+const totalUnit = ref(loadPreference(PREFERENCE_KEYS.totalUnit, 'hours'))
+
+watch(totalUnit, (value) => savePreference(PREFERENCE_KEYS.totalUnit, value))
 
 const rows = ref([])
 const loadingRows = ref(false)
