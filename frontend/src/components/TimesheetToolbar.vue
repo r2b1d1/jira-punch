@@ -80,11 +80,12 @@
       <span class="text-body-2 text-grey mr-2">{{ t('total') }}:</span>
       <span class="font-weight-bold mr-2">{{ formattedTotal }}</span>
       <v-btn-toggle
-        v-model="unit"
+        :model-value="unit"
         mandatory
         density="comfortable"
         variant="outlined"
         divided
+        @update:model-value="(v) => emit('update:unit', v)"
       >
         <v-btn value="hours">{{ t('hours') }}</v-btn>
         <v-btn value="days">{{ t('days') }}</v-btn>
@@ -94,11 +95,10 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { getWeekRange, getMonthRange, shiftReferenceDate, formatPeriodLabel } from '../utils/period'
 import { translate } from '../i18n/labels'
-
-const HOURS_PER_DAY = 8
+import { HOURS_PER_DAY } from '../utils/units'
 
 const props = defineProps({
   periodType: { type: String, default: 'week' },
@@ -109,6 +109,7 @@ const props = defineProps({
   totalHours: { type: Number, default: 0 },
   includeClosed: { type: Boolean, default: false },
   exporting: { type: Boolean, default: false },
+  unit: { type: String, default: 'hours' },
 })
 
 const emit = defineEmits([
@@ -117,18 +118,18 @@ const emit = defineEmits([
   'update:rangeStart',
   'update:rangeEnd',
   'update:includeClosed',
+  'update:unit',
   'export',
 ])
 
 const periodOptions = ['week', 'month', 'custom']
-const unit = ref('hours')
 
 function t(key) {
   return translate(props.locale, key)
 }
 
 const formattedTotal = computed(() => {
-  if (unit.value === 'days') {
+  if (props.unit === 'days') {
     return `${(props.totalHours / HOURS_PER_DAY).toFixed(1)} ${t('days').toLowerCase()}`
   }
   return `${props.totalHours.toFixed(1)}h`

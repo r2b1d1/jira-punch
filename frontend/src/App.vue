@@ -38,6 +38,7 @@ const referenceDate = ref(new Date())
 const rangeStart = ref(null)
 const rangeEnd = ref(null)
 const includeClosed = ref(false)
+const totalUnit = ref('hours')
 
 const rows = ref([])
 const loadingRows = ref(false)
@@ -135,6 +136,7 @@ const periodTotalHours = computed(() => {
           v-model:range-start="rangeStart"
           v-model:range-end="rangeEnd"
           v-model:include-closed="includeClosed"
+          v-model:unit="totalUnit"
           :locale="locale"
           :total-hours="periodTotalHours"
           :exporting="exporting"
@@ -152,6 +154,7 @@ const periodTotalHours = computed(() => {
           :locale="locale"
           :theme="theme"
           :rows="rows"
+          :unit="totalUnit"
           @open-log="onOpenLog"
         />
         <LogWorkDialog

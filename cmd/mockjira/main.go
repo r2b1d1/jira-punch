@@ -44,7 +44,11 @@ type mockIssue struct {
 	Resolved          bool
 	OriginalEstimate  string
 	RemainingEstimate string
-	Worklogs          []mockWorklog
+	// OriginalEstimateSeconds mirrors real Jira's timetracking.originalEstimateSeconds,
+	// which is what the timesheet grid uses (the pretty OriginalEstimate string
+	// above is only shown read-only in the log-work dialog).
+	OriginalEstimateSeconds int
+	Worklogs                []mockWorklog
 }
 
 var (
@@ -65,11 +69,12 @@ func buildDummyData() {
 
 	issues = []mockIssue{
 		{
-			Key:               "PROJ-101",
-			Summary:           "Fix login redirect bug that sends users to the wrong tenant subdomain after SSO callback",
-			Resolved:          false,
-			OriginalEstimate:  "2d",
-			RemainingEstimate: "1d",
+			Key:                     "PROJ-101",
+			Summary:                 "Fix login redirect bug that sends users to the wrong tenant subdomain after SSO callback",
+			Resolved:                false,
+			OriginalEstimate:        "2d",
+			RemainingEstimate:       "1d",
+			OriginalEstimateSeconds: 2 * 8 * 3600,
 			Worklogs: []mockWorklog{
 				worklog("w1", now.AddDate(0, 0, -2), 3*3600, "Investigated root cause"),
 				worklog("w2", now.AddDate(0, 0, -1), 4*3600+1800, "Implemented fix"),
@@ -77,12 +82,13 @@ func buildDummyData() {
 			},
 		},
 		{
-			Key:               "PROJ-102",
-			Summary:           "Design new dashboard widgets",
-			Resolved:          false,
-			OriginalEstimate:  "3d",
-			RemainingEstimate: "3d",
-			Worklogs:          nil, // assigned, nothing logged yet
+			Key:                     "PROJ-102",
+			Summary:                 "Design new dashboard widgets",
+			Resolved:                false,
+			OriginalEstimate:        "3d",
+			RemainingEstimate:       "3d",
+			OriginalEstimateSeconds: 3 * 8 * 3600,
+			Worklogs:                nil, // assigned, nothing logged yet
 		},
 		{
 			Key:      "PROJ-103",
@@ -93,11 +99,12 @@ func buildDummyData() {
 			},
 		},
 		{
-			Key:               "PROJ-104",
-			Summary:           "Performance tuning for reports module: investigate slow queries, add missing indexes, and cache repeated aggregations",
-			Resolved:          false,
-			OriginalEstimate:  "1w",
-			RemainingEstimate: "3d",
+			Key:                     "PROJ-104",
+			Summary:                 "Performance tuning for reports module: investigate slow queries, add missing indexes, and cache repeated aggregations",
+			Resolved:                false,
+			OriginalEstimate:        "1w",
+			RemainingEstimate:       "3d",
+			OriginalEstimateSeconds: 5 * 8 * 3600,
 			// filled in below with enough entries to force pagination
 		},
 		{
@@ -237,7 +244,7 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 			Status       statusJSON      `json:"status"`
 			Worklog      worklogPageJSON `json:"worklog"`
 			TimeTracking struct {
-				OriginalEstimate string `json:"originalEstimate"`
+				OriginalEstimateSeconds int `json:"originalEstimateSeconds"`
 			} `json:"timetracking"`
 		} `json:"fields"`
 	}
@@ -252,7 +259,7 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			ij.Fields.Status = statusJSON{Name: "In Progress", StatusCategory: statusCategoryJSON{Key: "indeterminate"}}
 		}
-		ij.Fields.TimeTracking.OriginalEstimate = issue.OriginalEstimate
+		ij.Fields.TimeTracking.OriginalEstimateSeconds = issue.OriginalEstimateSeconds
 
 		embedded := issue.Worklogs
 		if len(embedded) > embeddedWorklogCap {

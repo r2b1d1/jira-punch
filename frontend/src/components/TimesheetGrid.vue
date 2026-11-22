@@ -25,6 +25,7 @@ import { AllCommunityModule, ModuleRegistry, themeQuartz, colorSchemeDark } from
 import { getPeriodDays, isWeekend, toISODate } from '../utils/period'
 import { translate } from '../i18n/labels'
 import { getHolidays } from '../utils/holidays'
+import { formatHoursInUnit } from '../utils/units'
 import { OpenIssueInBrowser } from '../../wailsjs/go/main/App'
 import IssueCellRenderer from './grid/IssueCellRenderer.vue'
 import DayCellRenderer from './grid/DayCellRenderer.vue'
@@ -45,6 +46,7 @@ const props = defineProps({
   rangeEnd: { type: [String, Date], default: null },
   locale: { type: String, default: 'en' },
   theme: { type: String, default: 'light' },
+  unit: { type: String, default: 'hours' },
   rows: {
     type: Array,
     default: () => [],
@@ -128,51 +130,57 @@ function openIssue(issueKey) {
 
 const context = computed(() => ({ openLog, openIssue }))
 
-const columnDefs = computed(() => [
-  {
-    colId: 'issue',
-    headerName: t('issue'),
-    pinned: 'left',
-    width: 320,
-    minWidth: 180,
-    resizable: true,
-    sortable: true,
-    sort: 'asc',
-    comparator: (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
-    valueGetter: (params) => params.data.issueKey,
-    cellRenderer: IssueCellRenderer,
-  },
-  {
-    colId: 'logged',
-    headerName: t('logged'),
-    headerTooltip: `${t('originalEstimate')} / ${t('logged')}`,
-    pinned: 'left',
-    width: 110,
-    minWidth: 90,
-    resizable: true,
-    sortable: false,
-    cellClass: 'text-center font-weight-bold',
-    valueGetter: (params) => params.data.total,
-    valueFormatter: (params) => {
-      const logged = `${params.value}h`
-      return params.data.originalEstimate ? `${params.data.originalEstimate} / ${logged}` : logged
+const columnDefs = computed(() => {
+  const unit = props.unit
+  return [
+    {
+      colId: 'issue',
+      headerName: t('issue'),
+      pinned: 'left',
+      width: 320,
+      minWidth: 180,
+      resizable: true,
+      sortable: true,
+      sort: 'asc',
+      comparator: (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
+      valueGetter: (params) => params.data.issueKey,
+      cellRenderer: IssueCellRenderer,
     },
-  },
-  ...days.value.map((day) => ({
-    headerName: `${day.dayName} ${day.dayNum}`,
-    headerTooltip: day.holidayName,
-    field: day.date,
-    width: 96,
-    minWidth: 84,
-    resizable: true,
-    sortable: false,
-    cellClass: day.highlighted ? 'text-center day-off day-cell' : 'text-center day-cell',
-    headerClass: day.highlighted ? 'day-off day-header' : 'day-header',
-    tooltipValueGetter: () => day.holidayName,
-    valueGetter: (params) => params.data.logs[day.date]?.hours,
-    cellRenderer: DayCellRenderer,
-  })),
-])
+    {
+      colId: 'logged',
+      headerName: t('logged'),
+      headerTooltip: `${t('originalEstimate')} / ${t('logged')}`,
+      pinned: 'left',
+      width: 110,
+      minWidth: 90,
+      resizable: true,
+      sortable: false,
+      cellClass: 'text-center font-weight-bold',
+      valueGetter: (params) => params.data.total,
+      valueFormatter: (params) => {
+        const logged = formatHoursInUnit(params.value, unit)
+        const estimateSeconds = params.data.originalEstimateSeconds
+        if (!estimateSeconds) return logged
+        const estimate = formatHoursInUnit(estimateSeconds / 3600, unit)
+        return `${estimate} / ${logged}`
+      },
+    },
+    ...days.value.map((day) => ({
+      headerName: `${day.dayName} ${day.dayNum}`,
+      headerTooltip: day.holidayName,
+      field: day.date,
+      width: 96,
+      minWidth: 84,
+      resizable: true,
+      sortable: false,
+      cellClass: day.highlighted ? 'text-center day-off day-cell' : 'text-center day-cell',
+      headerClass: day.highlighted ? 'day-off day-header' : 'day-header',
+      tooltipValueGetter: () => day.holidayName,
+      valueGetter: (params) => params.data.logs[day.date]?.hours,
+      cellRenderer: DayCellRenderer,
+    })),
+  ]
+})
 
 const agTheme = computed(() =>
   props.theme === 'dark' ? themeQuartz.withPart(colorSchemeDark) : themeQuartz

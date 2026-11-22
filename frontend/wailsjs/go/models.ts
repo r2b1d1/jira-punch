@@ -74,6 +74,7 @@ export namespace main {
 	    issueKey: string;
 	    summary: string;
 	    resolved: boolean;
+	    originalEstimateSeconds: number;
 	    logs: Record<string, WorklogCell>;
 	
 	    static createFrom(source: any = {}) {
@@ -85,6 +86,7 @@ export namespace main {
 	        this.issueKey = source["issueKey"];
 	        this.summary = source["summary"];
 	        this.resolved = source["resolved"];
+	        this.originalEstimateSeconds = source["originalEstimateSeconds"];
 	        this.logs = this.convertValues(source["logs"], WorklogCell, true);
 	    }
 	
