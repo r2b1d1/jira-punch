@@ -1,91 +1,35 @@
 <template>
-  <v-card flat border>
-    <div class="table-scroll" :style="{ '--min-table-width': minTableWidth + 'px' }">
-      <v-table hover density="comfortable">
-        <thead>
-          <tr>
-            <th
-              ref="issueColHeaderEl"
-              class="text-left issue-col sortable"
-              @click="toggleSort"
-            >
-              <div class="d-flex align-center">
-                {{ t('issue') }}
-                <v-icon size="small" class="ml-1">{{ sortDirection === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down' }}</v-icon>
-              </div>
-              <div
-                class="col-resize-handle"
-                @mousedown.stop="startResize"
-                @click.stop
-              ></div>
-            </th>
-            <th class="text-center font-weight-bold total-col" :style="{ left: actualIssueColWidth + 'px' }">{{ t('logged') }}</th>
-            <th
-              v-for="day in days"
-              :key="day.date"
-              class="text-center pa-1 day-col"
-              :class="{ 'day-off': day.highlighted }"
-              :title="day.holidayName"
-            >
-              <div class="text-caption text-grey">{{ day.dayName }}</div>
-              <div class="font-weight-bold">{{ day.dayNum }}</div>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in sortedRows" :key="row.issueKey">
-            <!-- Colonne Issue Jira -->
-            <td class="issue-col">
-              <div class="d-flex align-center">
-                <v-chip
-                  size="x-small"
-                  :color="row.resolved ? 'green' : 'blue'"
-                  class="mr-2"
-                  label
-                  link
-                  @click="openIssue(row.issueKey)"
-                >{{ row.issueKey }}</v-chip>
-                <span class="summary-text text-truncate" :title="row.summary">{{ row.summary }}</span>
-              </div>
-            </td>
-
-            <!-- Total de la ligne -->
-            <td class="text-center font-weight-bold total-col" :style="{ left: actualIssueColWidth + 'px' }">
-              {{ getRowTotal(row) }}h
-            </td>
-
-            <!-- Colonnes d'heures journalières -->
-            <td
-              v-for="day in days"
-              :key="day.date"
-              class="text-center pa-1 day-col"
-              :class="{ 'day-off': day.highlighted }"
-              :title="day.holidayName"
-            >
-              <v-btn
-                variant="text"
-                block
-                density="compact"
-                :color="row.logs[day.date]?.hours ? 'primary' : 'default'"
-                :class="{ 'font-weight-bold': row.logs[day.date]?.hours }"
-                @click="openLog(row, day.date)"
-              >
-                {{ row.logs[day.date]?.hours || '-' }}
-              </v-btn>
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-    </div>
+  <v-card ref="cardRef" flat border class="grid-card">
+    <AgGridVue
+      class="ag-theme-timesheet"
+      dom-layout="autoHeight"
+      :theme="agTheme"
+      :row-data="rowData"
+      :column-defs="columnDefs"
+      :context="context"
+      :animate-rows="false"
+      :suppress-cell-focus="true"
+      :header-height="56"
+      :row-height="40"
+      @grid-ready="onGridReady"
+      @grid-size-changed="onGridSizeChanged"
+      @column-resized="onColumnResized"
+    />
   </v-card>
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { AgGridVue } from 'ag-grid-vue3'
+import { AllCommunityModule, ModuleRegistry, themeQuartz, colorSchemeDark } from 'ag-grid-community'
 import { getPeriodDays, isWeekend, toISODate } from '../utils/period'
 import { translate } from '../i18n/labels'
 import { getHolidays } from '../utils/holidays'
 import { OpenIssueInBrowser } from '../../wailsjs/go/main/App'
+import IssueCellRenderer from './grid/IssueCellRenderer.vue'
+import DayCellRenderer from './grid/DayCellRenderer.vue'
+
+ModuleRegistry.registerModules([AllCommunityModule])
 
 const props = defineProps({
   periodType: {
@@ -100,6 +44,7 @@ const props = defineProps({
   rangeStart: { type: [String, Date], default: null },
   rangeEnd: { type: [String, Date], default: null },
   locale: { type: String, default: 'en' },
+  theme: { type: String, default: 'light' },
   rows: {
     type: Array,
     default: () => [],
@@ -107,6 +52,15 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['open-log'])
+
+const cardRef = ref(null)
+const gridApi = ref(null)
+const userResizedIssue = ref(false)
+let isApplyingFit = false
+let lastCardWidth = 0
+let resizeObserver = null
+let rafId = null
+let cardElForListeners = null
 
 function t(key) {
   return translate(props.locale, key)
@@ -152,6 +106,10 @@ function getRowTotal(row) {
   return days.value.reduce((acc, day) => acc + parseFloat(row.logs[day.date]?.hours || 0), 0)
 }
 
+const rowData = computed(() =>
+  props.rows.map((row) => ({ ...row, total: getRowTotal(row) }))
+)
+
 function openLog(row, date) {
   const cell = row.logs[date]
   emit('open-log', {
@@ -164,194 +122,236 @@ function openLog(row, date) {
   })
 }
 
-const sortDirection = ref('asc')
-
-function toggleSort() {
-  sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
-}
-
-const sortedRows = computed(() => {
-  const sorted = [...props.rows].sort((a, b) =>
-    a.issueKey.localeCompare(b.issueKey, undefined, { numeric: true, sensitivity: 'base' })
-  )
-  if (sortDirection.value === 'desc') sorted.reverse()
-  return sorted
-})
-
 function openIssue(issueKey) {
   OpenIssueInBrowser(issueKey)
 }
 
-const ISSUE_COL_MIN = 220
-const ISSUE_COL_MAX = 640
-const ISSUE_COL_STORAGE_KEY = 'jira-punch.issueColWidth'
-// Must match the .total-col / .day-col widths in the <style> block below.
-const TOTAL_COL_WIDTH = 90
-const DAY_COL_WIDTH = 52
+const context = computed(() => ({ openLog, openIssue }))
 
-function loadIssueColWidth() {
-  try {
-    const stored = Number(localStorage.getItem(ISSUE_COL_STORAGE_KEY))
-    if (stored >= ISSUE_COL_MIN && stored <= ISSUE_COL_MAX) return stored
-  } catch {
-    // localStorage unavailable; fall back to the default.
-  }
-  return 380
-}
+const columnDefs = computed(() => [
+  {
+    colId: 'issue',
+    headerName: t('issue'),
+    pinned: 'left',
+    width: 320,
+    minWidth: 180,
+    resizable: true,
+    sortable: true,
+    sort: 'asc',
+    comparator: (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
+    valueGetter: (params) => params.data.issueKey,
+    cellRenderer: IssueCellRenderer,
+  },
+  {
+    colId: 'logged',
+    headerName: t('logged'),
+    pinned: 'left',
+    width: 96,
+    minWidth: 80,
+    resizable: true,
+    sortable: false,
+    cellClass: 'text-center font-weight-bold',
+    valueGetter: (params) => params.data.total,
+    valueFormatter: (params) => `${params.value}h`,
+  },
+  ...days.value.map((day) => ({
+    headerName: `${day.dayName} ${day.dayNum}`,
+    headerTooltip: day.holidayName,
+    field: day.date,
+    width: 96,
+    minWidth: 84,
+    resizable: true,
+    sortable: false,
+    cellClass: day.highlighted ? 'text-center day-off day-cell' : 'text-center day-cell',
+    headerClass: day.highlighted ? 'day-off day-header' : 'day-header',
+    tooltipValueGetter: () => day.holidayName,
+    valueGetter: (params) => params.data.logs[day.date]?.hours,
+    cellRenderer: DayCellRenderer,
+  })),
+])
 
-const issueColWidth = ref(loadIssueColWidth())
-
-// The table is never allowed to shrink below this (horizontal scroll kicks
-// in instead), which is what keeps issueColWidth acting as a true minimum -
-// table-layout:fixed does not reliably honor a plain min-width on the cell
-// itself once the table has to shrink to fit its container.
-const minTableWidth = computed(
-  () => issueColWidth.value + TOTAL_COL_WIDTH + days.value.length * DAY_COL_WIDTH
+const agTheme = computed(() =>
+  props.theme === 'dark' ? themeQuartz.withPart(colorSchemeDark) : themeQuartz
 )
 
-// issueColWidth is the user's resizable *minimum*; the column can grow wider
-// than that to fill leftover table width (see the table-layout CSS below).
-// The "Logged" column is sticky right after it, so its offset has to track
-// the issue column's actual rendered width, not just the stored minimum.
-const issueColHeaderEl = ref(null)
-const actualIssueColWidth = ref(issueColWidth.value)
-let issueColResizeObserver = null
+function getContainerWidth() {
+  const cardEl = cardRef.value?.$el ?? cardRef.value
+  if (!cardEl) return 0
+  const wrapperEl = cardEl.querySelector('.ag-root-wrapper')
+  return Math.floor(wrapperEl?.clientWidth || cardEl.clientWidth || 0)
+}
+
+function fitIssueColumnToGrid(force = false) {
+  const api = gridApi.value
+  if (!api || isApplyingFit) return
+
+  const allCols = api.getAllGridColumns() || []
+  const issueCol = allCols.find((col) => col.getColId() === 'issue')
+  if (!issueCol) return
+
+  const containerWidth = getContainerWidth()
+  if (!containerWidth) return
+
+  const otherColsWidth = allCols
+    .filter((col) => col.getColId() !== 'issue')
+    .reduce((sum, col) => sum + col.getActualWidth(), 0)
+
+  const minIssueWidth = issueCol.getColDef().minWidth ?? 180
+  const availableForIssue = containerWidth - otherColsWidth - 2
+  const targetWidth = Math.max(minIssueWidth, availableForIssue)
+  const currentWidth = issueCol.getActualWidth()
+
+  // If the user manually resized 'issue' narrower than what's needed to fill
+  // the grid, keep their narrower width unless force=true or the grid grew
+  // and they didn't explicitly shrink it below targetWidth.
+  if (!force && userResizedIssue.value && targetWidth > currentWidth) {
+    return
+  }
+
+  if (Math.abs(targetWidth - currentWidth) > 2) {
+    isApplyingFit = true
+    try {
+      api.setColumnWidths([{ key: issueCol, newWidth: targetWidth }], true)
+    } finally {
+      queueMicrotask(() => {
+        isApplyingFit = false
+      })
+    }
+  }
+}
+
+function handleContainerResize() {
+  const currentWidth = getContainerWidth()
+  const grew = currentWidth > lastCardWidth + 2
+  lastCardWidth = currentWidth
+
+  if (grew) {
+    // When the window/card grows (e.g. maximize), allow issue column to expand
+    // to fill the extra space while still letting the user shrink it afterward.
+    userResizedIssue.value = false
+    fitIssueColumnToGrid(true)
+  } else if (!userResizedIssue.value) {
+    fitIssueColumnToGrid(false)
+  }
+}
+
+function scheduleContainerResize() {
+  if (rafId !== null) cancelAnimationFrame(rafId)
+  rafId = requestAnimationFrame(() => {
+    rafId = null
+    handleContainerResize()
+  })
+}
+
+function onGridReady(params) {
+  gridApi.value = params.api
+  nextTick(() => {
+    lastCardWidth = getContainerWidth()
+    fitIssueColumnToGrid(true)
+  })
+}
+
+function onGridSizeChanged() {
+  scheduleContainerResize()
+}
+
+function onColumnResized(params) {
+  if (isApplyingFit) return
+  if (params.source && params.source !== 'api') {
+    const affectsIssue = params.columns?.some((c) => c.getColId() === 'issue')
+    if (affectsIssue) {
+      userResizedIssue.value = true
+    } else if (!userResizedIssue.value) {
+      fitIssueColumnToGrid(false)
+    }
+  }
+}
+
+function handleResizeHandleDown(event) {
+  const target = event.target
+  if (target instanceof Element && target.closest('.ag-header-cell-resize')) {
+    userResizedIssue.value = true
+  }
+}
+
+watch(
+  days,
+  async () => {
+    userResizedIssue.value = false
+    await nextTick()
+    lastCardWidth = getContainerWidth()
+    fitIssueColumnToGrid(true)
+  },
+  { flush: 'post' }
+)
 
 onMounted(() => {
-  if (!issueColHeaderEl.value || typeof ResizeObserver === 'undefined') return
-  issueColResizeObserver = new ResizeObserver(([entry]) => {
-    // contentRect excludes padding/border; the sticky offset needs the full
-    // border-box width (what getBoundingClientRect/offsetWidth report).
-    actualIssueColWidth.value = entry.target.offsetWidth
-  })
-  issueColResizeObserver.observe(issueColHeaderEl.value)
+  const cardEl = cardRef.value?.$el ?? cardRef.value
+  cardElForListeners = cardEl || null
+  lastCardWidth = getContainerWidth()
+  if (cardEl) {
+    cardEl.addEventListener('pointerdown', handleResizeHandleDown, true)
+    cardEl.addEventListener('mousedown', handleResizeHandleDown, true)
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        scheduleContainerResize()
+      })
+      resizeObserver.observe(cardEl)
+    }
+  }
 })
 
 onBeforeUnmount(() => {
-  issueColResizeObserver?.disconnect()
+  if (rafId !== null) cancelAnimationFrame(rafId)
+  if (cardElForListeners) {
+    cardElForListeners.removeEventListener('pointerdown', handleResizeHandleDown, true)
+    cardElForListeners.removeEventListener('mousedown', handleResizeHandleDown, true)
+    cardElForListeners = null
+  }
+  resizeObserver?.disconnect()
+  resizeObserver = null
 })
-
-function startResize(event) {
-  const startX = event.clientX
-  const startWidth = issueColWidth.value
-  document.body.classList.add('col-resizing')
-
-  function onMouseMove(moveEvent) {
-    const next = startWidth + (moveEvent.clientX - startX)
-    issueColWidth.value = Math.min(ISSUE_COL_MAX, Math.max(ISSUE_COL_MIN, next))
-  }
-
-  function onMouseUp() {
-    document.body.classList.remove('col-resizing')
-    window.removeEventListener('mousemove', onMouseMove)
-    window.removeEventListener('mouseup', onMouseUp)
-    try {
-      localStorage.setItem(ISSUE_COL_STORAGE_KEY, String(issueColWidth.value))
-    } catch {
-      // localStorage unavailable; resize still works for this session.
-    }
-  }
-
-  window.addEventListener('mousemove', onMouseMove)
-  window.addEventListener('mouseup', onMouseUp)
-}
 </script>
 
 <style scoped>
-.table-scroll {
-  overflow-x: auto;
-}
-.table-scroll :deep(table) {
-  /* Fixed layout + every column except .issue-col having an explicit
-     width means the issue column is the only "flexible" one: it
-     absorbs all leftover width instead of leaving blank space, while
-     day/total columns stay exactly their declared size. min-width
-     (set from JS, see minTableWidth) stops the table - and so the
-     issue column - shrinking below issueColWidth; past that point it
-     scrolls horizontally instead. */
+.grid-card {
   width: 100%;
-  min-width: var(--min-table-width);
-  table-layout: fixed;
-}
-.issue-col {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background-color: rgb(var(--v-theme-surface));
-}
-.summary-text {
-  flex: 1 1 auto;
+  max-width: 100%;
   min-width: 0;
+  overflow: hidden;
+  --wails-draggable: no-drag;
 }
-.sortable {
-  cursor: pointer;
-  user-select: none;
+
+.ag-theme-timesheet {
+  width: 100%;
+  pointer-events: auto;
 }
-.col-resize-handle {
-  position: absolute;
-  top: 0;
-  right: -6px;
-  bottom: 0;
-  width: 12px;
-  cursor: col-resize;
-  touch-action: none;
-  z-index: 4;
+
+.ag-theme-timesheet :deep(.day-off) {
+  color: rgb(var(--v-theme-error));
+  background-color: rgba(var(--v-theme-error), 0.08);
 }
-.col-resize-handle::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 2px;
-  transform: translateX(-50%);
-  background-color: rgba(var(--v-theme-on-surface), 0.2);
+
+.ag-theme-timesheet :deep(.day-header .ag-header-cell-comp-wrapper),
+.ag-theme-timesheet :deep(.day-header .ag-header-cell-label) {
+  justify-content: center;
+  overflow: visible;
 }
-.col-resize-handle:hover::after,
-:global(body.col-resizing) .col-resize-handle::after {
-  background-color: rgb(var(--v-theme-primary));
-  width: 3px;
-}
-:global(body.col-resizing) {
-  cursor: col-resize;
-  user-select: none;
-}
-.total-col {
-  width: 90px;
-  position: sticky;
-  z-index: 1;
-  background-color: rgb(var(--v-theme-surface));
-}
-thead .total-col {
-  z-index: 2;
-}
-/* Higher than thead .total-col: the resize handle overlaps a few px into
-   the total column, and position:sticky gives each th its own stacking
-   context, so the handle's own z-index can't out-rank that sibling th -
-   only raising the issue header itself works. */
-thead .issue-col {
-  z-index: 3;
-}
-.total-col::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 1px;
-  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.25);
-}
-.day-col {
-  width: 52px;
+
+.ag-theme-timesheet :deep(.day-header .ag-header-cell-text) {
+  overflow: visible;
+  text-overflow: clip;
   white-space: nowrap;
 }
-.day-off {
-  background-color: rgba(var(--v-theme-error), 0.14);
-}
-th.day-off {
-  color: rgb(var(--v-theme-error));
-}
-.day-off :deep(.v-btn) {
-  color: rgb(var(--v-theme-error));
+
+.ag-theme-timesheet :deep(.day-cell) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 4px;
+  padding-right: 4px;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
 }
 </style>

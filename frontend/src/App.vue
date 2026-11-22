@@ -150,6 +150,7 @@ const periodTotalHours = computed(() => {
           :range-start="rangeStart"
           :range-end="rangeEnd"
           :locale="locale"
+          :theme="theme"
           :rows="rows"
           @open-log="onOpenLog"
         />
