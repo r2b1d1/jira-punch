@@ -145,14 +145,18 @@ const columnDefs = computed(() => [
   {
     colId: 'logged',
     headerName: t('logged'),
+    headerTooltip: `${t('originalEstimate')} / ${t('logged')}`,
     pinned: 'left',
-    width: 96,
-    minWidth: 80,
+    width: 110,
+    minWidth: 90,
     resizable: true,
     sortable: false,
     cellClass: 'text-center font-weight-bold',
     valueGetter: (params) => params.data.total,
-    valueFormatter: (params) => `${params.value}h`,
+    valueFormatter: (params) => {
+      const logged = `${params.value}h`
+      return params.data.originalEstimate ? `${params.data.originalEstimate} / ${logged}` : logged
+    },
   },
   ...days.value.map((day) => ({
     headerName: `${day.dayName} ${day.dayNum}`,

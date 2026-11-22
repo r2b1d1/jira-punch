@@ -233,9 +233,12 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 	type issueJSON struct {
 		Key    string `json:"key"`
 		Fields struct {
-			Summary string          `json:"summary"`
-			Status  statusJSON      `json:"status"`
-			Worklog worklogPageJSON `json:"worklog"`
+			Summary      string          `json:"summary"`
+			Status       statusJSON      `json:"status"`
+			Worklog      worklogPageJSON `json:"worklog"`
+			TimeTracking struct {
+				OriginalEstimate string `json:"originalEstimate"`
+			} `json:"timetracking"`
 		} `json:"fields"`
 	}
 
@@ -249,6 +252,7 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			ij.Fields.Status = statusJSON{Name: "In Progress", StatusCategory: statusCategoryJSON{Key: "indeterminate"}}
 		}
+		ij.Fields.TimeTracking.OriginalEstimate = issue.OriginalEstimate
 
 		embedded := issue.Worklogs
 		if len(embedded) > embeddedWorklogCap {

@@ -15,10 +15,11 @@ import (
 // TimesheetRow is one issue's worklogs for the requesting user, grouped by
 // day, matching the shape the frontend grid expects.
 type TimesheetRow struct {
-	IssueKey string                 `json:"issueKey"`
-	Summary  string                 `json:"summary"`
-	Resolved bool                   `json:"resolved"`
-	Logs     map[string]WorklogCell `json:"logs"`
+	IssueKey         string                 `json:"issueKey"`
+	Summary          string                 `json:"summary"`
+	Resolved         bool                   `json:"resolved"`
+	OriginalEstimate string                 `json:"originalEstimate"`
+	Logs             map[string]WorklogCell `json:"logs"`
 }
 
 // WorklogCell is the logged time for one issue on one day. WorklogID and
@@ -58,9 +59,12 @@ type jiraSearchResponse struct {
 	Issues     []struct {
 		Key    string `json:"key"`
 		Fields struct {
-			Summary string          `json:"summary"`
-			Status  jiraStatus      `json:"status"`
-			Worklog jiraWorklogPage `json:"worklog"`
+			Summary      string          `json:"summary"`
+			Status       jiraStatus      `json:"status"`
+			Worklog      jiraWorklogPage `json:"worklog"`
+			TimeTracking struct {
+				OriginalEstimate string `json:"originalEstimate"`
+			} `json:"timetracking"`
 		} `json:"fields"`
 	} `json:"issues"`
 }
@@ -111,7 +115,7 @@ func (a *App) FetchTimesheet(startDate, endDate string, includeClosed bool) ([]T
 		var page jiraSearchResponse
 		params := url.Values{}
 		params.Set("jql", jql)
-		params.Set("fields", "summary,worklog,status")
+		params.Set("fields", "summary,worklog,status,timetracking")
 		params.Set("startAt", strconv.Itoa(startAt))
 		params.Set("maxResults", strconv.Itoa(issuePageSize))
 
@@ -135,10 +139,11 @@ func (a *App) FetchTimesheet(startDate, endDate string, includeClosed bool) ([]T
 			logs := aggregateWorklogs(entries, a.jiraUser.Key, start, end)
 
 			rows = append(rows, TimesheetRow{
-				IssueKey: issue.Key,
-				Summary:  issue.Fields.Summary,
-				Resolved: issue.Fields.Status.StatusCategory.Key == "done",
-				Logs:     logs,
+				IssueKey:         issue.Key,
+				Summary:          issue.Fields.Summary,
+				Resolved:         issue.Fields.Status.StatusCategory.Key == "done",
+				OriginalEstimate: issue.Fields.TimeTracking.OriginalEstimate,
+				Logs:             logs,
 			})
 		}
 
