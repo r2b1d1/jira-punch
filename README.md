@@ -2,7 +2,7 @@
 
 A lightweight desktop timesheet for self-hosted Jira (Server/Data Center). Jira Punch shows your tracked issues in a weekly/monthly grid, lets you log or edit work directly from a cell, and exports the period to Excel — without opening Jira in a browser.
 
-Built with [Wails](https://wails.io) (Go backend, native webview) and Vue 3 + Vuetify.
+Built with [Wails](https://wails.io) (Go backend, native webview), Vue 3 + Vuetify, and [AG Grid](https://www.ag-grid.com) for the timesheet table.
 
 ## Features
 
@@ -12,7 +12,7 @@ Built with [Wails](https://wails.io) (Go backend, native webview) and Vue 3 + Vu
 - **Click a cell to log work** — enter worked time and a description; date defaults to the day you clicked. Original/remaining estimate are shown read-only for context.
 - **Edit in place** — clicking a cell that already has a single logged entry lets you edit that entry (time + description), instead of adding a second entry on top of it.
 - **Weekends and public holidays highlighted in red** when nothing was logged (holidays fetched for France via the free [Nager.Date](https://date.nager.at) API).
-- **Sortable, stuck-in-place Issue/Logged columns** — click the "Issue" header to sort by key; the Issue and Logged columns stay pinned while the day columns scroll.
+- **Sortable, resizable, stuck-in-place Issue/Logged columns** (powered by AG Grid) — click the "Issue" header to sort by key; drag any column edge to resize; the Issue and Logged columns stay pinned while the day columns scroll.
 - **Total in hours or days** (toggle), and an **Excel export** (`.xlsx`) of the current view, with per-issue and grand totals.
 - **Click an issue's key chip** to open it in your browser.
 - **English / French UI**, auto-detected from your system locale, switchable from the ⋮ menu. Light/dark theme follows your OS preference and is also switchable there.
