@@ -150,7 +150,7 @@ const columnDefs = computed(() => {
     {
       colId: 'logged',
       headerName: t('logged'),
-      headerTooltip: `${t('originalEstimate')} / ${t('logged')}`,
+      headerTooltip: `${t('remainingEstimate')} / ${t('logged')}`,
       pinned: 'left',
       width: 110,
       minWidth: 90,
@@ -160,10 +160,10 @@ const columnDefs = computed(() => {
       valueGetter: (params) => params.data.total,
       valueFormatter: (params) => {
         const logged = formatHoursInUnit(params.value, unit)
-        const estimateSeconds = params.data.originalEstimateSeconds
-        if (!estimateSeconds) return logged
-        const estimate = formatHoursInUnit(estimateSeconds / 3600, unit)
-        return `${estimate} / ${logged}`
+        const remainingSeconds = params.data.remainingEstimateSeconds
+        if (!remainingSeconds) return logged
+        const remaining = formatHoursInUnit(remainingSeconds / 3600, unit)
+        return `${remaining} / ${logged}`
       },
     },
     ...days.value.map((day) => ({

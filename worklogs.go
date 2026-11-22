@@ -15,11 +15,11 @@ import (
 // TimesheetRow is one issue's worklogs for the requesting user, grouped by
 // day, matching the shape the frontend grid expects.
 type TimesheetRow struct {
-	IssueKey                string                 `json:"issueKey"`
-	Summary                 string                 `json:"summary"`
-	Resolved                bool                   `json:"resolved"`
-	OriginalEstimateSeconds int                    `json:"originalEstimateSeconds"`
-	Logs                    map[string]WorklogCell `json:"logs"`
+	IssueKey                 string                 `json:"issueKey"`
+	Summary                  string                 `json:"summary"`
+	Resolved                 bool                   `json:"resolved"`
+	RemainingEstimateSeconds int                    `json:"remainingEstimateSeconds"`
+	Logs                     map[string]WorklogCell `json:"logs"`
 }
 
 // WorklogCell is the logged time for one issue on one day. WorklogID and
@@ -63,7 +63,7 @@ type jiraSearchResponse struct {
 			Status       jiraStatus      `json:"status"`
 			Worklog      jiraWorklogPage `json:"worklog"`
 			TimeTracking struct {
-				OriginalEstimateSeconds int `json:"originalEstimateSeconds"`
+				RemainingEstimateSeconds int `json:"remainingEstimateSeconds"`
 			} `json:"timetracking"`
 		} `json:"fields"`
 	} `json:"issues"`
@@ -139,11 +139,11 @@ func (a *App) FetchTimesheet(startDate, endDate string, includeClosed bool) ([]T
 			logs := aggregateWorklogs(entries, a.jiraUser.Key, start, end)
 
 			rows = append(rows, TimesheetRow{
-				IssueKey:                issue.Key,
-				Summary:                 issue.Fields.Summary,
-				Resolved:                issue.Fields.Status.StatusCategory.Key == "done",
-				OriginalEstimateSeconds: issue.Fields.TimeTracking.OriginalEstimateSeconds,
-				Logs:                    logs,
+				IssueKey:                 issue.Key,
+				Summary:                  issue.Fields.Summary,
+				Resolved:                 issue.Fields.Status.StatusCategory.Key == "done",
+				RemainingEstimateSeconds: issue.Fields.TimeTracking.RemainingEstimateSeconds,
+				Logs:                     logs,
 			})
 		}
 
