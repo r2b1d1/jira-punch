@@ -7,7 +7,7 @@ on either side.
 
 ## Development setup
 
-Requires Go 1.26+, Node.js, and the [Wails CLI](https://wails.io/docs/gettingstarted/installation).
+Requires Go 1.26+, Node.js 24+ (see `frontend/.nvmrc`), and the [Wails CLI](https://wails.io/docs/gettingstarted/installation).
 
 ```bash
 wails dev

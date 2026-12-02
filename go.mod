@@ -2,6 +2,8 @@ module jira-punch
 
 go 1.26.0
 
+toolchain go1.26.11
+
 require (
 	github.com/wailsapp/wails/v2 v2.16.0
 	github.com/xuri/excelize/v2 v2.11.1

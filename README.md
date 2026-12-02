@@ -45,7 +45,7 @@ Jira's duration grammar only understands English unit letters (`w`/`d`/`h`/`m`),
 
 ## Development
 
-Requires Go 1.26+, Node.js, and the [Wails CLI](https://wails.io/docs/gettingstarted/installation) (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`).
+Requires Go 1.26+, Node.js 24+ (see `frontend/.nvmrc`), and the [Wails CLI](https://wails.io/docs/gettingstarted/installation) (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`).
 
 ```bash
 wails dev
@@ -81,8 +81,8 @@ Output goes to `build/bin/`. By default `wails build` does **not** produce an in
 
 GitHub Actions workflows live in `.github/workflows/`:
 
-- **CI** (`ci.yml`) — runs on every push to `main` and every pull request: frontend tests and build, `gofmt`, `go mod tidy` drift, `go vet`, `go build`, `go test`, plus a vulnerability scan (`govulncheck` and `npm audit --omit=dev`, failing on high severity). Go uses the latest stable toolchain so standard-library fixes are picked up without editing `go.mod`.
-- **Build** (`build.yml`) — runs on pushes to `main` and on manual dispatch. Generates `THIRD_PARTY_NOTICES.txt` (via `scripts/gen-notices.mjs`) and builds Linux amd64/arm64 and Windows amd64/arm64 (portable `.zip` each), uploaded as workflow artifacts named `jira-punch_<version>_<os>_<arch>`. The Windows targets are cross-compiled from a Linux runner (Wails' Windows backend has no CGO dependency, so no mingw toolchain is needed) — only the Linux targets build on their native/arm64 runners, for the CGO webkit2gtk bindings. Untagged builds are versioned `dev-<short sha>`. The version is taken from the git tag and stamped into `wails.json` and `frontend/package.json` at build time; the committed files keep `0.0.0` as a placeholder.
+- **CI** (`ci.yml`) — runs on every push to `main` and every pull request: frontend tests and build, `gofmt`, `go mod tidy` drift, `go vet`, `go build`, `go test`, plus a vulnerability scan (`govulncheck` and `npm audit --omit=dev`, failing on high severity). CI uses the latest stable Go toolchain so standard-library vulnerabilities are caught early; when `govulncheck` flags one, bump the `toolchain` line in `go.mod`.
+- **Build** (`build.yml`) — runs on pushes to `main` and on manual dispatch. Generates `THIRD_PARTY_NOTICES.txt` (via `scripts/gen-notices.mjs`) and builds Linux amd64/arm64 and Windows amd64/arm64 (portable archive each) with the Go toolchain pinned by `go.mod`, uploaded as workflow artifacts named `jira-punch_<version>_<os>_<arch>`. The Windows targets are cross-compiled from a Linux runner (Wails' Windows backend has no CGO dependency, so no mingw toolchain is needed) — only the Linux targets build on their native/arm64 runners, for the CGO webkit2gtk bindings. Untagged builds are versioned `dev-<short sha>`. The version is taken from the git tag and stamped into `wails.json` and `frontend/package.json` at build time; the committed files keep `0.0.0` as a placeholder.
 - **Dependency report** (`deps-report.yml`) — every Monday (or on manual dispatch), writes a report to the run's summary page: `govulncheck`, `npm audit`, Go direct dependencies with newer versions, and `npm outdated`. It only reports and never fails or opens PRs.
 - **Dependabot** (`.github/dependabot.yml`) — tracks Go modules, npm packages and the pinned GitHub Actions with `open-pull-requests-limit: 0`, so it never opens pull requests.
 - **Release** (`release.yml`) — pushing a tag like `v1.2.0` runs the build workflow at that version and publishes a GitHub Release with all archives and a `SHA256SUMS.txt`, with notes generated from the commits since the previous release. Tags with a suffix (`v1.2.0-rc1`) are published as prereleases. Malformed tags are rejected before anything is built.
@@ -95,6 +95,10 @@ git push origin v1.2.0
 ```
 
 To retry a failed release, re-run the failed jobs from the Actions tab (the release is only created once every build has succeeded).
+
+## Disclaimer
+
+Jira Punch is an independent project. It is not affiliated with, endorsed by or sponsored by Atlassian. Jira is a trademark of Atlassian Pty Ltd.
 
 ## License
 
