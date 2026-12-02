@@ -1,5 +1,7 @@
 # Contributing to Jira Punch
 
+Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 Thanks for your interest in improving Jira Punch. This is a small, mostly
 solo-maintained project, so please open an issue to discuss anything beyond
 a small, obvious fix before investing time in a PR — it avoids wasted work
