@@ -14,7 +14,8 @@ build/bin
 
 # Frontend
 node_modules
-frontend/dist
+frontend/dist/*
+!frontend/dist/.gitkeep
 
 # Vim
 *.swp
