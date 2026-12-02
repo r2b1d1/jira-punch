@@ -108,6 +108,10 @@ jobs:
         working-directory: frontend
         run: npm ci && npm run build
 
+      # License texts of every bundled dependency; shipped in each archive.
+      - name: Generate third-party notices
+        run: node scripts/gen-notices.mjs > THIRD_PARTY_NOTICES.txt
+
       - name: Build app
         run: |
           # Note: no `-ldflags "-s -w"`. Stripping the Go symbol table and DWARF
@@ -122,14 +126,14 @@ jobs:
         if: env.OS == 'linux'
         run: |
           mkdir -p dist "pkg/$BASENAME"
-          cp build/bin/jira-punch LICENSE README.md "pkg/$BASENAME/"
+          cp build/bin/jira-punch LICENSE THIRD_PARTY_NOTICES.txt README.md "pkg/$BASENAME/"
           tar -C pkg -czf "dist/$BASENAME.tar.gz" "$BASENAME"
 
       - name: Package (Windows)
         if: env.OS == 'windows'
         run: |
           mkdir -p dist "pkg/$BASENAME"
-          cp build/bin/jira-punch.exe LICENSE README.md "pkg/$BASENAME/"
+          cp build/bin/jira-punch.exe LICENSE THIRD_PARTY_NOTICES.txt README.md "pkg/$BASENAME/"
           (cd pkg && zip -rq "../dist/$BASENAME.zip" "$BASENAME")
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

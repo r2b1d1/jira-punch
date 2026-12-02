@@ -29,7 +29,7 @@ go test ./...
 ```
 
 ```bash
-cd frontend && npm run build
+cd frontend && npm test && npm run build
 ```
 
 If you changed Go dependencies, also run `go mod tidy` and commit the result.
