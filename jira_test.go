@@ -113,3 +113,45 @@ func TestOpenIssueInBrowserRequiresSignIn(t *testing.T) {
 		t.Error("expected error when not signed in")
 	}
 }
+
+func TestValidateJiraDomain(t *testing.T) {
+	ok := []string{
+		"jira.example.com",
+		"https://jira.example.com",
+		"jira.example.com:8443",
+		"http://localhost:8089",
+		"http://127.0.0.1:8089",
+		"http://[::1]:8089",
+		"http://jira.localhost",
+	}
+	for _, d := range ok {
+		if err := validateJiraDomain(d); err != nil {
+			t.Errorf("validateJiraDomain(%q) = %v, want nil", d, err)
+		}
+	}
+	bad := []string{
+		"http://jira.example.com",
+		"http://localhost.evil.com",
+		"http://127.0.0.1.evil.com",
+		"ftp://jira.example.com",
+		"file:///etc/passwd",
+		"https://",
+		"",
+	}
+	for _, d := range bad {
+		if err := validateJiraDomain(d); err == nil {
+			t.Errorf("validateJiraDomain(%q) should be rejected", d)
+		}
+	}
+}
+
+func TestVerifyJiraCredentialsRejectsPlainHTTP(t *testing.T) {
+	a := NewApp()
+	_, err := a.VerifyJiraCredentials("http://jira.example.com", "tok")
+	if err == nil || !strings.Contains(err.Error(), "plain http") {
+		t.Errorf("want plain-http error, got %v", err)
+	}
+	if a.jiraToken != "" {
+		t.Error("rejected sign-in must not store the token")
+	}
+}

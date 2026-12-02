@@ -36,7 +36,7 @@ Linux and Windows builds only — there's no macOS build (no Mac available to ma
 ### Signing in
 
 On first launch, enter:
-- **Jira domain** — e.g. `jira.example.com` (no `https://` needed; it's assumed. Include a scheme explicitly only if you're pointing at something non-standard, e.g. `http://localhost:8089` for the local mock server below).
+- **Jira domain** — e.g. `jira.example.com` (no `https://` needed; it's assumed. Plain `http://` is refused for anything except localhost (e.g. `http://localhost:8089` for the local mock server below), so your token is never sent unencrypted.)
 - **Personal access token**.
 
 ### Worked time format
@@ -65,7 +65,7 @@ It listens on `http://localhost:8089` by default and prints the token to use (`m
 
 ### Logs
 
-Jira Punch writes `jira-punch.log` next to its executable (handy on Windows, where a GUI app has no visible console). It logs Jira API calls only when they fail — successful calls aren't logged — including the request and response bodies, which is usually enough to see exactly why Jira rejected something.
+Jira Punch writes `jira-punch.log` to your per-user config directory (`%AppData%\jira-punch` on Windows, `~/.config/jira-punch` on Linux), readable only by you. It logs Jira API calls only when they fail — successful calls aren't logged — including the first 512 bytes of the request and response bodies, which is usually enough to see why Jira rejected something. The log is rotated at 1 MiB, keeping one previous file (`jira-punch.log.1`). Check it before sharing: bodies can contain worklog text.
 
 ## Building
 

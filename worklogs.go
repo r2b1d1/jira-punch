@@ -296,13 +296,13 @@ func jiraRequest(method, domain, token, path string, body, out interface{}) erro
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		log.Printf("Jira %s %s failed: status=%d reqBody=%s respBody=%s", method, path, resp.StatusCode, reqBodyBytes, respBody)
+		log.Printf("Jira %s %s failed: status=%d reqBody=%s respBody=%s", method, path, resp.StatusCode, truncateForLog(reqBodyBytes), truncateForLog(respBody))
 		return fmt.Errorf("Jira request failed (status %d), check the logs", resp.StatusCode)
 	}
 
 	if out != nil && len(respBody) > 0 {
 		if err := json.Unmarshal(respBody, out); err != nil {
-			log.Printf("Jira %s %s: unmarshal error: %v body=%s", method, path, err, respBody)
+			log.Printf("Jira %s %s: unmarshal error: %v body=%s", method, path, err, truncateForLog(respBody))
 			return fmt.Errorf("unexpected response from Jira")
 		}
 	}

@@ -25,9 +25,12 @@ access token. Relevant security properties of the current design:
 
 - The PAT is kept in memory only for the session; it is never written to
   disk, so there's nothing to leak from local storage.
-- Failed-request logging (`jira-punch.log`) includes the request/response
-  body for debugging but never the `Authorization` header, so a shared log
-  file cannot leak a token.
+- Failed-request logging (`jira-punch.log`, stored in the per-user config
+  directory with owner-only permissions and rotated at 1 MiB) includes the
+  first 512 bytes of the request/response body for debugging but never the
+  `Authorization` header, so a shared log file cannot leak a token.
+- Plain `http://` Jira addresses are refused except for localhost, so the
+  token is only ever sent over TLS (or to the local mock server).
 - `cmd/mockjira` is a test-only mock server with a hardcoded default token;
   it is not meant to be exposed or used against real data.
 

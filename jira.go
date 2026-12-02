@@ -41,6 +41,9 @@ func (a *App) VerifyJiraCredentials(domain, token string) (*JiraUser, error) {
 	if domain == "" || token == "" {
 		return nil, fmt.Errorf("domain and token are required")
 	}
+	if err := validateJiraDomain(domain); err != nil {
+		return nil, err
+	}
 
 	user, err := fetchJiraUser(domain, token)
 	if err != nil {
@@ -88,6 +91,31 @@ func jiraBaseURL(domain string) string {
 	return "https://" + domain
 }
 
+// validateJiraDomain refuses anything that would send the token in clear
+// text or to an unexpected scheme: https is the default, and plain http is
+// only accepted for loopback hosts (the local mock Jira server).
+func validateJiraDomain(domain string) error {
+	if !strings.Contains(domain, "://") {
+		domain = "https://" + domain
+	}
+	u, err := url.Parse(domain)
+	if err != nil || u.Hostname() == "" {
+		return fmt.Errorf("invalid Jira domain")
+	}
+	switch u.Scheme {
+	case "https":
+		return nil
+	case "http":
+		host := strings.ToLower(u.Hostname())
+		if host == "localhost" || strings.HasSuffix(host, ".localhost") || host == "127.0.0.1" || host == "::1" {
+			return nil
+		}
+		return fmt.Errorf("plain http is only allowed for localhost; use https so your token is encrypted")
+	default:
+		return fmt.Errorf("unsupported scheme %q; use https", u.Scheme)
+	}
+}
+
 func fetchJiraUser(domain, token string) (*JiraUser, error) {
 	url := jiraBaseURL(domain) + "/rest/api/2/myself"
 
@@ -115,27 +143,27 @@ func fetchJiraUser(domain, token string) (*JiraUser, error) {
 	}
 
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		log.Printf("Jira GET %s failed: status=%d body=%s", url, resp.StatusCode, body)
+		log.Printf("Jira GET %s failed: status=%d body=%s", url, resp.StatusCode, truncateForLog(body))
 		return nil, fmt.Errorf("invalid token")
 	}
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("Jira GET %s failed: status=%d body=%s", url, resp.StatusCode, body)
+		log.Printf("Jira GET %s failed: status=%d body=%s", url, resp.StatusCode, truncateForLog(body))
 		return nil, fmt.Errorf("Jira responded with status %d", resp.StatusCode)
 	}
 
 	if contentType := resp.Header.Get("Content-Type"); !strings.Contains(contentType, "json") {
-		log.Printf("Jira GET %s: non-JSON content-type %q, body=%s", url, contentType, body)
+		log.Printf("Jira GET %s: non-JSON content-type %q, body=%s", url, contentType, truncateForLog(body))
 		return nil, fmt.Errorf("failed to sign in to Jira, check the logs")
 	}
 
 	var raw jiraUserResponse
 	if err := json.Unmarshal(body, &raw); err != nil {
-		log.Printf("Jira GET %s: unmarshal error: %v body=%s", url, err, body)
+		log.Printf("Jira GET %s: unmarshal error: %v body=%s", url, err, truncateForLog(body))
 		return nil, fmt.Errorf("unexpected response from Jira")
 	}
 
 	if raw.DisplayName == "" && raw.EmailAddress == "" {
-		log.Printf("Jira GET %s: displayName and emailAddress both empty, rejecting body=%s", url, body)
+		log.Printf("Jira GET %s: displayName and emailAddress both empty, rejecting body=%s", url, truncateForLog(body))
 		return nil, fmt.Errorf("unexpected response from Jira")
 	}
 
