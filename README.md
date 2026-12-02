@@ -102,4 +102,4 @@ Jira Punch is an independent project. It is not affiliated with, endorsed by or 
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE). The app icon and logo (`build/appicon.png`, `frontend/public/logo.png`) are original artwork created for this project and are covered by the same license. The bundled Nunito font is under the SIL Open Font License; full third-party license texts ship with each release as `THIRD_PARTY_NOTICES.txt`.
